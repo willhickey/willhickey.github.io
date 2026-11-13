@@ -154,6 +154,28 @@ addForm.addEventListener("submit", e => {
 
 let fitted = false;
 
+// Add newly received points without ever discarding stored ones. The response may overlap
+// our tail (points sharing the last timestamp arrive in batches), so each overlapping point
+// is matched against the stored tail and skipped once per stored copy. This keeps genuine
+// repeats (same timestamp and position) and works whether or not upstream includes `last`.
+function mergePoints(b, incoming, last) {
+  const seen = new Map();
+  if (last !== null) {
+    for (let i = b.points.length - 1; i >= 0 && b.points[i][0] >= last; i--) {
+      const k = b.points[i].join("|");
+      seen.set(k, (seen.get(k) || 0) + 1);
+    }
+  }
+  let outOfOrder = false;
+  for (const p of incoming) {
+    const k = p.join("|");
+    if (seen.get(k) > 0) { seen.set(k, seen.get(k) - 1); continue; }
+    if (b.points.length && p[0] < b.points[b.points.length - 1][0]) outOfOrder = true;
+    b.points.push(p);
+  }
+  if (outOfOrder) b.points.sort((x, y) => x[0] - y[0]); // stable, so same-timestamp order is kept
+}
+
 async function refresh(b) {
   const last = b.points.length ? b.points[b.points.length - 1][0] : null;
   const url = `${API_URL}?id=${encodeURIComponent(b.id)}` + (last !== null ? `&min_ts=${last}` : "");
@@ -161,11 +183,7 @@ async function refresh(b) {
     const res = await fetch(url);
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.status);
     const data = await res.json();
-    if (last !== null) {
-      // Replace our tail from `last` onward so partial batches never cause gaps or duplicates.
-      while (b.points.length && b.points[b.points.length - 1][0] >= last) b.points.pop();
-    }
-    b.points.push(...data.points);
+    mergePoints(b, data.points, last);
     b.failures = 0;
     b.done = FINAL_STATUSES.includes(data.status);
     render(b, data);

@@ -116,6 +116,7 @@ const beacons = ids.map((id, i) => {
     marker: L.circleMarker([0, 0], { radius: 8, color: "#fff", weight: 2, fillColor: color, fillOpacity: 1 }),
     label: row.querySelector("span"),
     failures: 0,
+    updateTime: null, // update_time from the last response; sent as min_ts on the next request
     done: false, // set once a final status is received
     samples: [], // elevation profile sample points: {d (metres along route), lat, lng, key}
     hover: null, // map marker shown while hovering the elevation chart
@@ -177,13 +178,14 @@ function mergePoints(b, incoming, last) {
 }
 
 async function refresh(b) {
-  const last = b.points.length ? b.points[b.points.length - 1][0] : null;
-  const url = `${API_URL}?id=${encodeURIComponent(b.id)}` + (last !== null ? `&min_ts=${last}` : "");
+  const minTs = b.updateTime !== null ? Math.floor(b.updateTime) : null;
+  const url = `${API_URL}?id=${encodeURIComponent(b.id)}` + (minTs !== null ? `&min_ts=${minTs}` : "");
   try {
     const res = await fetch(url);
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.status);
     const data = await res.json();
-    mergePoints(b, data.points, last);
+    mergePoints(b, data.points, minTs);
+    if (data.update_time != null) b.updateTime = data.update_time;
     b.failures = 0;
     b.done = FINAL_STATUSES.includes(data.status);
     render(b, data);

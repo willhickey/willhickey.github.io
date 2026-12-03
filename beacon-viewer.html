@@ -71,7 +71,7 @@
 <script>
 // Usage: index.html?ids=abc123:Alice,def456:Bob   (names optional; or ?id=abc:Alice&id=def)
 const API_URL = "https://us-central1-beaconviewer.cloudfunctions.net/beacon";
-const POLL_MS = 10000;
+const POLL_MS = 5000;
 const STATUS = {1: "Recording", 2: "Paused automatically", 3: "Paused manually", 5: "Saved", 6: "Discarded"};
 const FINAL_STATUSES = [5, 6]; // Saved, Discarded: stop polling, keep the route on the map
 const COLORS = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#008080", "#9a6324", "#800000"];
@@ -232,7 +232,7 @@ function render(b, data) {
 // ever fetched once. Lookups only run while the panel is open.
 const ELEV_URL = "https://api.open-meteo.com/v1/elevation";
 const ELEV_BATCH = 100;          // coordinates per request
-const SAMPLE_SPACING_M = 100;
+const SAMPLE_SPACING_M = 20;
 const ELEV_CACHE_KEY = "beacon-elev-v1";
 const ELEV_CACHE_MAX = 50000;    // entries kept in localStorage (oldest dropped first)
 const ELEV_RETRY_MS = 30000;
